@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #ffffff;
+            font-family: "Inter", sans-serif;
+            color: #2f3437;
+            padding: 60px 40px;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 40px;
+            max-width: 650px;
+            width: 100%;
+            opacity: 0;
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 0 12px;
+        }
+
+        .timer {
+            font-size: 20px;
+            font-weight: 600;
+            color: #2f3437;
+            letter-spacing: 0.5px;
+            min-width: 80px;
+        }
+
+        .lives-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .lives-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #6b6b6b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .lives {
+            display: flex;
+            gap: 6px;
+        }
+
+        .life {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #2f3437;
+            transition: all 0.3s ease;
+        }
+
+        .life.lost {
+            background-color: #e3e3e3;
+            transform: scale(0.6);
+        }
+
+        .life.shake {
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 0;
+            background-color: #e3e3e3;
+            padding: 0;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 500;
+            background-color: #ffffff;
+            border: 1px solid #e3e3e3;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            color: #2f3437;
+            outline: none;
+            min-width: 54px;
+            text-align: center;
+        }
+
+        .cell:nth-child(3n):not(:nth-child(9n)) {
+            border-right: 2px solid #a0a0a0;
+        }
+
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #a0a0a0;
+        }
+
+        .cell:hover:not(.prefilled):not(:disabled) {
+            background-color: #f7f7f7;
+        }
+
+        .cell.prefilled {
+            font-weight: 600;
+            color: #1a1a1a;
+            cursor: default;
+            background-color: #fafafa;
+        }
+
+        .cell.selected {
+            background-color: #e8f4fd !important;
+            border: 2px solid #2f3437;
+            z-index: 10;
+        }
+
+        .cell.highlighted {
+            background-color: #f5f5f5;
+        }
+
+        .cell.same-number {
+            background-color: #e3f2fd;
+        }
+
+        .cell.wrong {
+            animation: wrongPulse 0.5s ease;
+            color: #d32f2f;
+            font-weight: 600;
+        }
+
+        @keyframes wrongPulse {
+            0%, 100% { background-color: #ffffff; }
+            50% { background-color: #ffebee; }
+        }
+
+        .cell.correct {
+            animation: correctPulse 0.3s ease;
+        }
+
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        .controls {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .btn {
+            padding: 14px 28px;
+            font-size: 15px;
+            font-weight: 500;
+            font-family: "Inter", sans-serif;
+            background-color: #2f3437;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(47, 52, 55, 0.15);
+            letter-spacing: 0.3px;
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: #1a1d1f;
+            box-shadow: 0 4px 12px rgba(47, 52, 55, 0.25);
+            transform: translateY(-1px);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn.secondary {
+            background-color: #f5f5f5;
+            color: #2f3437;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        }
+
+        .btn.secondary:hover:not(:disabled) {
+            background-color: #ebebeb;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .info-bar {
+            display: flex;
+            justify-content: center;
+            gap: 32px;
+            width: 100%;
+            padding: 0 12px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #6b6b6b;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: #2f3437;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.97);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            animation: fadeIn 0.3s ease forwards;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            text-align: center;
+            padding: 56px 48px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+            max-width: 440px;
+            border: 1px solid #e3e3e3;
+        }
+
+        .modal-content h2 {
+            font-size: 36px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .modal-content p {
+            font-size: 17px;
+            color: #6b6b6b;
+            margin-bottom: 32px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 40px 20px;
+            }
+
+            .cell {
+                font-size: 20px;
+                min-width: 42px;
+            }
+
+            .sudoku-grid {
+                gap: 0;
+            }
+
+            .btn {
+                padding: 12px 24px;
+                font-size: 14px;
+            }
+
+            .controls {
+                gap: 12px;
+            }
+
+            .info-bar {
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="timer">00:00</div>
+            <div class="lives-container">
+                <span class="lives-label">Lives</span>
+                <div class="lives">
+                    <div class="life"></div>
+                    <div class="life"></div>
+                    <div class="life"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sudoku-grid" id="grid"></div>
+
+        <div class="info-bar">
+            <div class="info-item">
+                <span>Hints:</span>
+                <span class="info-value" id="hintsLeft">3</span>
+            </div>
+            <div class="info-item">
+                <span>Difficulty:</span>
+                <span class="info-value">Hard</span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="newGameBtn">New Game</button>
+            <button class="btn secondary" id="hintBtn">Hint</button>
+            <button class="btn secondary" id="checkBtn">Validate</button>
+            <button class="btn secondary" id="resetBtn">Reset</button>
+        </div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">Game Over</h2>
+            <p id="modalMessage">Better luck next time!</p>
+            <button class="btn" id="modalBtn">New Game</button>
+        </div>
+    </div>
+
+    <script>
+        let currentPuzzle = [];
+        let solution = [];
+        let initialPuzzle = [];
+        let lives = 3;
+        let hints = 3;
+        let selectedCell = null;
+        let timerInterval = null;
+        let seconds = 0;
+        let gameActive = true;
+
+        const grid = document.getElementById('grid');
+        const timerEl = document.querySelector('.timer');
+        const livesEls = document.querySelectorAll('.life');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const hintsLeftEl = document.getElementById('hintsLeft');
+
+        // Sudoku Generator
+        function generateSudoku() {
+            const base = 3;
+            const side = base * base;
+
+            function pattern(r, c) {
+                return (base * (r % base) + Math.floor(r / base) + c) % side;
+            }
+
+            function shuffle(arr) {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            }
+
+            const rBase = [...Array(base).keys()];
+            const rows = [];
+            for (let g of shuffle([...rBase])) {
+                for (let r of shuffle([...rBase])) {
+                    rows.push(g * base + r);
+                }
+            }
+
+            const cols = [];
+            for (let g of shuffle([...rBase])) {
+                for (let c of shuffle([...rBase])) {
+                    cols.push(g * base + c);
+                }
+            }
+
+            const nums = shuffle([...Array(side).keys()].map(x => x + 1));
+
+            const board = [];
+            for (let r = 0; r < side; r++) {
+                board[r] = [];
+                for (let c = 0; c < side; c++) {
+                    board[r][c] = nums[pattern(rows[r], cols[c])];
+                }
+            }
+
+            return board;
+        }
+
+        function removeCells(board, cellsToRemove) {
+            const puzzle = board.map(row => [...row]);
+            const positions = [];
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    positions.push([r, c]);
+                }
+            }
+
+            for (let i = positions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [positions[i], positions[j]] = [positions[j], positions[i]];
+            }
+
+            for (let i = 0; i < cellsToRemove; i++) {
+                const [r, c] = positions[i];
+                puzzle[r][c] = 0;
+            }
+
+            return puzzle;
+        }
+
+        function newGame() {
+            solution = generateSudoku();
+            initialPuzzle = removeCells(solution, 52);
+            currentPuzzle = initialPuzzle.map(row => [...row]);
+            lives = 3;
+            hints = 3;
+            seconds = 0;
+            gameActive = true;
+            selectedCell = null;
+            
+            updateLives();
+            updateHints();
+            createGrid();
+            startTimer();
+            saveProgress();
+        }
+
+        function createGrid() {
+            grid.innerHTML = '';
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    const cell = document.createElement('input');
+                    cell.type = 'text';
+                    cell.maxLength = 1;
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+
+                    if (initialPuzzle[row][col] !== 0) {
+                        cell.value = initialPuzzle[row][col];
+                        cell.classList.add('prefilled');
+                        cell.disabled = true;
+                    } else if (currentPuzzle[row][col] !== 0) {
+                        cell.value = currentPuzzle[row][col];
+                        cell.style.fontWeight = '600';
+                    }
+
+                    cell.addEventListener('focus', handleCellSelect);
+                    cell.addEventListener('input', handleInput);
+                    cell.addEventListener('keydown', handleKeyDown);
+
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellSelect(e) {
+            if (!gameActive) return;
+            
+            document.querySelectorAll('.cell').forEach(c => {
+                c.classList.remove('selected', 'highlighted', 'same-number');
+            });
+
+            selectedCell = e.target;
+            selectedCell.classList.add('selected');
+
+            const row = parseInt(selectedCell.dataset.row);
+            const col = parseInt(selectedCell.dataset.col);
+            const value = selectedCell.value;
+
+            highlightRelated(row, col);
+            
+            if (value) {
+                highlightSameNumbers(value);
+            }
+        }
+
+        function highlightRelated(row, col) {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                const r = parseInt(cell.dataset.row);
+                const c = parseInt(cell.dataset.col);
+                
+                if (r === row || c === col || 
+                    (Math.floor(r / 3) === Math.floor(row / 3) && 
+                     Math.floor(c / 3) === Math.floor(col / 3))) {
+                    if (cell !== selectedCell) {
+                        cell.classList.add('highlighted');
+                    }
+                }
+            });
+        }
+
+        function highlightSameNumbers(value) {
+            document.querySelectorAll('.cell').forEach(cell => {
+                if (cell.value === value && cell !== selectedCell) {
+                    cell.classList.add('same-number');
+                }
+            });
+        }
+
+        function handleInput(e) {
+            if (!gameActive) return;
+
+            const value = e.target.value;
+            if (!/^[1-9]$/.test(value)) {
+                e.target.value = '';
+                return;
+            }
+
+            const row = parseInt(e.target.dataset.row);
+            const col = parseInt(e.target.dataset.col);
+
+            if (parseInt(value) === solution[row][col]) {
+                currentPuzzle[row][col] = parseInt(value);
+                e.target.style.fontWeight = '600';
+                e.target.classList.add('correct');
+                setTimeout(() => e.target.classList.remove('correct'), 300);
+                saveProgress();
+                checkWin();
+                highlightSameNumbers(value);
+            } else {
+                e.target.classList.add('wrong');
+                loseLife();
+                setTimeout(() => {
+                    e.target.value = '';
+                    e.target.classList.remove('wrong');
+                    currentPuzzle[row][col] = 0;
+                    saveProgress();
+                }, 500);
+            }
+        }
+
+        function handleKeyDown(e) {
+            if (!selectedCell || !gameActive) return;
+
+            const row = parseInt(selectedCell.dataset.row);
+            const col = parseInt(selectedCell.dataset.col);
+            let newRow = row;
+            let newCol = col;
+
+            switch(e.key) {
+                case 'ArrowUp': newRow = Math.max(0, row - 1); e.preventDefault(); break;
+                case 'ArrowDown': newRow = Math.min(8, row + 1); e.preventDefault(); break;
+                case 'ArrowLeft': newCol = Math.max(0, col - 1); e.preventDefault(); break;
+                case 'ArrowRight': newCol = Math.min(8, col + 1); e.preventDefault(); break;
+                default: return;
+            }
+
+            const newCell = document.querySelector(`[data-row="${newRow}"][data-col="${newCol}"]`);
+            if (newCell) newCell.focus();
+        }
+
+        function loseLife() {
+            lives--;
+            updateLives();
+            
+            if (lives <= 0) {
+                gameOver();
+            }
+        }
+
+        function updateLives() {
+            livesEls.forEach((life, index) => {
+                if (index < lives) {
+                    life.classList.remove('lost', 'shake');
+                } else {
+                    life.classList.add('lost');
+                    if (index === lives) {
+                        life.classList.add('shake');
+                        setTimeout(() => life.classList.remove('shake'), 400);
+                    }
+                }
+            });
+        }
+
+        function updateHints() {
+            hintsLeftEl.textContent = hints;
+            document.getElementById('hintBtn').disabled = hints <= 0;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const secs = (seconds % 60).toString().padStart(2, '0');
+                timerEl.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        function checkWin() {
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    if (currentPuzzle[row][col] !== solution[row][col]) {
+                        return;
+                    }
+                }
+            }
+            win();
+        }
+
+        function win() {
+            gameActive = false;
+            stopTimer();
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            modalTitle.textContent = 'Puzzle Complete!';
+            modalMessage.textContent = `You solved it in ${mins}m ${secs}s with ${3 - lives} mistakes.`;
+            modal.classList.add('active');
+            localStorage.removeItem('sudokuProgress');
+        }
+
+        function gameOver() {
+            gameActive = false;
+            stopTimer();
+            modalTitle.textContent = 'Game Over';
+            modalMessage.textContent = 'You ran out of lives. Try a new puzzle!';
+            modal.classList.add('active');
+            localStorage.removeItem('sudokuProgress');
+        }
+
+        function saveProgress() {
+            const progress = {
+                puzzle: currentPuzzle,
+                initial: initialPuzzle,
+                solution: solution,
+                lives: lives,
+                hints: hints,
+                seconds: seconds
+            };
+            localStorage.setItem('sudokuProgress', JSON.stringify(progress));
+        }
+
+        function loadProgress() {
+            const saved = localStorage.getItem('sudokuProgress');
+            if (saved) {
+                try {
+                    const progress = JSON.parse(saved);
+                    currentPuzzle = progress.puzzle;
+                    initialPuzzle = progress.initial;
+                    solution = progress.solution;
+                    lives = progress.lives;
+                    hints = progress.hints;
+                    seconds = progress.seconds;
+                    updateLives();
+                    updateHints();
+                    createGrid();
+                    startTimer();
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        document.getElementById('newGameBtn').addEventListener('click', () => {
+            stopTimer();
+            localStorage.removeItem('sudokuProgress');
+            newGame();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (!gameActive) return;
+            currentPuzzle = initialPuzzle.map(row => [...row]);
+            grid.innerHTML = '';
+            createGrid();
+            saveProgress();
+        });
+
+        document.getElementById('hintBtn').addEventListener('click', () => {
+            if (hints <= 0 || !gameActive) return;
+            
+            const emptyCells = [];
+            document.querySelectorAll('.cell:not(.prefilled)').forEach(cell => {
+                if (!cell.value) {
+                    emptyCells.push(cell);
+                }
+            });
+
+            if (emptyCells.length > 0) {
+                const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                const row = parseInt(randomCell.dataset.row);
+                const col = parseInt(randomCell.dataset.col);
+                randomCell.value = solution[row][col];
+                randomCell.style.fontWeight = '600';
+                currentPuzzle[row][col] = solution[row][col];
+                randomCell.classList.add('correct');
+                setTimeout(() => randomCell.classList.remove('correct'), 300);
+                hints--;
+                updateHints();
+                saveProgress();
+                checkWin();
+            }
+        });
+
+        document.getElementById('checkBtn').addEventListener('click', () => {
+            if (!gameActive) return;
+            
+            let foundError = false;
+            document.querySelectorAll('.cell:not(.prefilled)').forEach(cell => {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                if (cell.value && parseInt(cell.value) !== solution[row][col]) {
+                    cell.classList.add('wrong');
+                    foundError = true;
+                    setTimeout(() => {
+                        cell.value = '';
+                        cell.classList.remove('wrong');
+                        currentPuzzle[row][col] = 0;
+                    }, 500);
+                    if (!foundError) {
+                        loseLife();
+                    }
+                }
+            });
+            
+            if (foundError) {
+                loseLife();
+            }
+            
+            saveProgress();
+        });
+
+        document.getElementById('modalBtn').addEventListener('click', () => {
+            modal.classList.remove('active');
+            stopTimer();
+            localStorage.removeItem('sudokuProgress');
+            newGame();
+        });
+
+        if (!loadProgress()) {
+            newGame();
+        }
+    </script>
+</body>
+</html>
